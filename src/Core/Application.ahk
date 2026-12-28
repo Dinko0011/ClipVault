@@ -1,4 +1,3 @@
-
 class Application {
     __New() {
         this.dataDir := EnvGet("LOCALAPPDATA") "\ClipVault"
@@ -10,17 +9,22 @@ class Application {
         this.monitoring := true
         this.hotkey := this.settings.Get("OpenHotkey")
         this.settingsWindow := false
+
         this.window := MainWindow(this)
+        this.windowManager := WindowManager(this.window)
+        this.hotkeys := Hotkeys(this.windowManager)
+        this.startupManager := StartupManager()
     }
 
     Start() {
-        Hotkey(this.hotkey, (*) => this.window.Show())
+        this.hotkeys.Register(this.hotkey)
+
         OnClipboardChange(ObjBindMethod(this, "ClipboardChanged"))
         OnExit(ObjBindMethod(this, "OnExit"))
 
         tray := A_TrayMenu
         tray.Delete()
-        tray.Add("Open ClipVault", (*) => this.window.Show())
+        tray.Add("Open ClipVault", (*) => this.windowManager.Show())
         tray.Add("Pause monitoring", (*) => this.ToggleMonitoring())
         tray.Add("Private mode", (*) => this.TogglePrivateMode())
         tray.Add()
@@ -56,7 +60,6 @@ class Application {
             clip := A_Clipboard
             if !clip
                 return
-
             this.history.AddText(clip, isFile ? "Files" : "Text")
         } catch Error as err {
             this.Log("ERROR", err.Message)
@@ -65,7 +68,6 @@ class Application {
 
     ToggleMonitoring() {
         this.monitoring := !this.monitoring
-
         this.window.Refresh()
     }
 
@@ -84,31 +86,22 @@ class Application {
 
         win := Gui("+Owner" this.window.gui.Hwnd, "ClipVault Settings")
         win.SetFont("s9", "Segoe UI")
-
         text := win.AddCheckBox("x16 y16 w300", "Capture text")
         text.Value := this.settings.Get("CaptureText")
-
         files := win.AddCheckBox("x16 y42 w300", "Capture file lists")
         files.Value := this.settings.Get("CaptureFiles")
-
         private := win.AddCheckBox("x16 y68 w300", "Private mode")
         private.Value := this.settings.Get("PrivateMode")
-
         startup := win.AddCheckBox("x16 y94 w300", "Start with Windows")
-        startup.Value := this.settings.Get("StartWithWindows")
-
+        startup.Value := this.startupManager.IsEnabled()
         win.AddText("x16 y134 w140", "Maximum entries")
         win.AddEdit("x164 y130 w100 vMaxEntries", this.settings.Get("MaxEntries"))
-
         win.AddText("x16 y166 w145", "Retention (days, 0 = off)")
         win.AddEdit("x164 y162 w100 vRetentionDays", this.settings.Get("RetentionDays"))
-
         win.AddText("x16 y198 w140", "Open shortcut")
         win.AddEdit("x164 y194 w150 vOpenHotkey", this.hotkey)
-
         save := win.AddButton("x16 y236 w90", "Save")
         cancel := win.AddButton("x116 y236 w90", "Cancel")
-
         save.OnEvent("Click", (*) => this.SaveSettings(win, text, files, private, startup))
         cancel.OnEvent("Click", (*) => this.CloseSettings())
         win.OnEvent("Close", (*) => this.CloseSettings())
@@ -145,8 +138,7 @@ class Application {
                 throw Error("Enter a shortcut to open ClipVault.")
 
             if key != this.hotkey {
-                Hotkey(key, (*) => this.window.Show())
-                Hotkey(this.hotkey, "Off")
+                this.hotkeys.SetHotkey(key)
                 this.hotkey := key
             }
 
@@ -157,9 +149,7 @@ class Application {
             this.settings.Set("CaptureFiles", files.Value)
             this.settings.Set("PrivateMode", private.Value)
             this.settings.Set("StartWithWindows", startup.Value)
-
-            this.SetStartup(startup.Value)
-
+            this.startupManager.SetEnabled(startup.Value)
             this.history.CleanupExpired()
             this.history.EnforceLimit()
             this.window.Refresh()
@@ -167,17 +157,6 @@ class Application {
             this.CloseSettings()
         } catch Error as err {
             MsgBox(err.Message, "ClipVault Settings", "Icon!")
-        }
-    }
-
-    SetStartup(enabled) {
-        key := "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
-
-        if enabled {
-            command := '"' A_AhkPath '" "' A_ScriptFullPath '"'
-            RegWrite(command, "REG_SZ", key, "ClipVault")
-        } else {
-            try RegDelete(key, "ClipVault")
         }
     }
 
