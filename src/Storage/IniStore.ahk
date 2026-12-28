@@ -1,9 +1,13 @@
 class IniStore {
     Read(path, section, key, default := "") {
+        if !FileExist(path)
+            return default
         return IniRead(path, section, key, default)
     }
 
     Write(path, section, key, value) {
+        if section = "" || key = ""
+            throw Error("Section and key cannot be empty.")
         SplitPath(path, , &directory)
         DirCreate(directory)
         IniWrite(value, path, section, key)
@@ -21,10 +25,13 @@ class IniStore {
     }
 
     ReadSection(path, section) {
-        if !FileExist(path)
+        if !FileExist(path) || section = ""
             return Map()
         values := Map()
-        content := IniRead(path, section)
+
+        try content := IniRead(path, section)
+        catch
+            return values
 
         for line in StrSplit(content, "`n", "`r") {
             if !InStr(line, "=")

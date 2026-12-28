@@ -6,6 +6,7 @@ class Application {
         this.logger := Logger(this.dataDir "\logs\ClipVault.log")
         this.settings := SettingsManager(this.dataDir "\settings.ini")
         this.history := HistoryManager(this.dataDir, this.settings, ObjBindMethod(this, "Log"))
+        this.monitor := ClipboardMonitor(this.history, this.settings, this.logger)
         this.monitoring := true
         this.hotkey := this.settings.Get("OpenHotkey")
         this.settingsWindow := false
@@ -17,7 +18,6 @@ class Application {
 
     Start() {
         this.hotkeys.Register(this.hotkey)
-        OnClipboardChange(ObjBindMethod(this, "ClipboardChanged"))
         OnExit(ObjBindMethod(this, "OnExit"))
         tray := A_TrayMenu
         tray.Delete()
@@ -37,40 +37,19 @@ class Application {
         return this.monitoring && !this.settings.Get("PrivateMode")
     }
 
-    ClipboardChanged(type) {
-        if !this.IsMonitoring()
-            return
-
-        try {
-            isFile := DllCall("IsClipboardFormatAvailable", "UInt", 15, "Int")
-
-            if isFile {
-                if !this.settings.Get("CaptureFiles")
-                    return
-            } else {
-                if type != 1 || !this.settings.Get("CaptureText")
-                    return
-            }
-
-            clip := A_Clipboard
-            if !clip
-                return
-
-            this.history.AddText(clip, isFile ? "Files" : "Text")
-        } catch Error as err {
-            this.Log("ERROR", err.Message)
-        }
-    }
-
     ToggleMonitoring() {
         this.monitoring := !this.monitoring
+        if this.monitoring
+            this.monitor.Resume()
+        else
+            this.monitor.Pause()
         this.window.Refresh()
     }
 
     TogglePrivateMode() {
         private := this.settings.Get("PrivateMode")
         this.settings.Set("PrivateMode", !private)
-
+        this.settings.Save()
         this.window.Refresh()
     }
 
@@ -120,7 +99,6 @@ class Application {
             return 1
         this.settingsWindow.Destroy()
         this.settingsWindow := false
-
         return 1
     }
 
@@ -149,6 +127,7 @@ class Application {
             this.settings.Set("PrivateMode", private.Value)
             this.settings.Set("StartWithWindows", startup.Value)
             this.startupManager.SetEnabled(startup.Value)
+            this.settings.Save()
             this.history.CleanupExpired()
             this.history.EnforceLimit()
             this.window.Refresh()

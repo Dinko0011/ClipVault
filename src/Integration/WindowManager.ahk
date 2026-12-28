@@ -20,12 +20,13 @@ class WindowManager {
 
     IsVisible() {
         hwnd := this.mainWindow.gui.Hwnd
-        return !!(WinGetStyle("ahk_id" hwnd) &0x10000000)
+        return WinExist("ahk_id " hwnd) && !!(WinGetStyle("ahk_id " hwnd) & 0x10000000)
     }
 
     Focus() {
         if !this.IsVisible()
             this.Show()
-        WinActivate("ahk_id" this.mainWindow.gui.Hwnd)
+
+        WinActivate("ahk_id " this.mainWindow.gui.Hwnd)
     }
 }

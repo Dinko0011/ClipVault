@@ -2,6 +2,7 @@ class SearchEngine {
     Search(entries, query := "", filter := "All") {
         results := []
         query := StrLower(Trim(query))
+        filter := StrLower(filter)
 
         for entry in entries {
             if !this.MatchesFilter(entry, filter)
@@ -14,16 +15,18 @@ class SearchEngine {
     }
 
     MatchesFilter(entry, filter) {
-        if filter = "All"
+        if filter = "all"
             return true
-        if filter = "Pinned"
+        if filter = "pinned"
             return entry["pinned"]
-        return entry["type"] = filter
+        return StrLower(entry["type"]) = filter
     }
 
     MatchesQuery(entry, query) {
         content := StrLower(entry["content"])
         title := StrLower(entry["title"])
-        return InStr(content, query) || InStr(title, query)
+        id := StrLower(entry["id"])
+
+        return InStr(content, query) || InStr(title, query) || InStr(id, query)
     }
 }

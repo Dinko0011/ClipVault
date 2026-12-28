@@ -11,6 +11,8 @@ class StorageManager {
 
     SaveEntry(entry) {
         id := entry["id"]
+        if !RegExMatch(id, "^[a-zA-Z0-9_-]+$")
+            throw Error("Invalid entry ID.")
         contentPath := this.historyDir "\" id ".txt"
         metadataPath := this.historyDir "\" id ".ini"
         this.files.Write(contentPath, entry["content"])
@@ -22,20 +24,27 @@ class StorageManager {
     }
 
     LoadEntry(id) {
+        if !RegExMatch(id, "^[a-zA-Z0-9_-]+$")
+            return false
         metadataPath := this.historyDir "\" id ".ini"
         contentPath := this.historyDir "\" id ".txt"
         if !this.files.Exists(metadataPath) || !this.files.Exists(contentPath)
             return false
-        content := this.files.Read(contentPath)
-        return Map(
-            "id", id,
-            "type", this.ini.Read(metadataPath, "Entry", "Type", "Text"),
-            "title", this.ini.Read(metadataPath, "Entry", "Title", "Clipboard item"),
-            "created", this.ini.Read(metadataPath, "Entry", "Created", ""),
-            "pinned", Integer(this.ini.Read(metadataPath, "Entry", "Pinned", "0")),
-            "contentLength", StrLen(content),
-            "content", content
-        )
+
+        try {
+            content := this.files.Read(contentPath)
+            return Map(
+                "id", id,
+                "type", this.ini.Read(metadataPath, "Entry", "Type", "Text"),
+                "title", this.ini.Read(metadataPath, "Entry", "Title", "Clipboard item"),
+                "created", this.ini.Read(metadataPath, "Entry", "Created", ""),
+                "pinned", Integer(this.ini.Read(metadataPath, "Entry", "Pinned", "0")),
+                "contentLength", StrLen(content),
+                "content", content
+            )
+        } catch Error as err {
+            return false
+        }
     }
 
     LoadEntries() {
@@ -43,7 +52,6 @@ class StorageManager {
         Loop Files, this.historyDir "\*.ini", "F" {
             id := RegExReplace(A_LoopFileName, "\.ini$")
             entry := this.LoadEntry(id)
-
             if IsObject(entry)
                 entries.Push(entry)
         }
@@ -52,17 +60,21 @@ class StorageManager {
     }
 
     DeleteEntry(id) {
+        if !RegExMatch(id, "^[a-zA-Z0-9_-]+$")
+            return false
         metadata := this.historyDir "\" id ".ini"
         content := this.historyDir "\" id ".txt"
         this.files.Delete(metadata)
         this.files.Delete(content)
+        return true
     }
 
     CreateBackup() {
-        target := this.backupDir "\ClipVault-" FormatTime(, "yyyyMMdd-HHmmss")
+        target := this.backupDir "\ClipVault-" FormatTime(, "yyyyMMdd-HHmmss") "-" A_TickCount
         DirCreate(target)
         Loop Files, this.historyDir "\*.*", "F" {
-            this.files.Copy(A_LoopFileFullPath, target "\" A_LoopFileName)
+            if !this.files.Copy(A_LoopFileFullPath, target "\" A_LoopFileName)
+                throw Error("Could not copy file: " A_LoopFileName)
         }
 
         return target

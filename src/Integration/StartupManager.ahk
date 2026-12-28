@@ -6,7 +6,7 @@ class StartupManager {
     }
 
     Enable() {
-        RegWrite(this.ommand, "REG_SZ", this.registryKey, this.appName)
+        RegWrite(this.command, "REG_SZ", this.registryKey, this.appName)
     }
 
     Disable() {
@@ -16,7 +16,7 @@ class StartupManager {
     IsEnabled() {
         try {
             command := RegRead(this.registryKey, this.appName)
-            return command = this.command
+            return StrLower(command) = StrLower(this.command)
         }
         return false
     }

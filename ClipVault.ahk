@@ -10,6 +10,7 @@ Persistent
 #Include src\Storage\RecoveryManager.ahk
 #Include src\Search\SearchEngine.ahk
 #Include src\History\HistoryManager.ahk
+#Include src\Clipboard\ClipboardMonitor.ahk
 #Include src\GUI\MainWindow.ahk
 #Include src\Integration\WindowManager.ahk
 #Include src\Integration\Hotkeys.ahk

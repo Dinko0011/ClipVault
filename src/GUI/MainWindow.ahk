@@ -125,8 +125,12 @@ class MainWindow {
         if !IsObject(entry)
             return
 
-        this.app.history.TogglePin(entry["id"])
-        this.Refresh()
+        try {
+            this.app.history.TogglePin(entry["id"])
+            this.Refresh()
+        } catch Error as err {
+            MsgBox(err.Message, "ClipVault", "Icon!")
+        }
     }
 
     DeleteSelected() {
@@ -134,18 +138,26 @@ class MainWindow {
         if !IsObject(entry)
             return
 
-        if !this.app.history.Delete(entry["id"]) {
-            MsgBox("Unpin this item before deleting it.", "ClipVault", "Iconi")
-            return
+        try {
+            if !this.app.history.Delete(entry["id"]) {
+                MsgBox("Unpin this item before deleting it.", "ClipVault", "Iconi")
+                return
+            }
+            this.Refresh()
+        } catch Error as err {
+            MsgBox(err.Message, "ClipVault", "Icon!")
         }
-        this.Refresh()
     }
 
     ClearUnpinned() {
         answer := MsgBox("Delete all unpinned clipboard entries?", "ClipVault", "YesNo Icon!")
         if answer = "Yes" {
-            this.app.history.ClearUnpinned()
-            this.Refresh()
+            try {
+                this.app.history.ClearUnpinned()
+                this.Refresh()
+            } catch Error as err {
+                MsgBox(err.Message, "ClipVault", "Icon!")
+            }
         }
     }
 }

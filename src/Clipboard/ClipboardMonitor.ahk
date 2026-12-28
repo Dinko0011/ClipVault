@@ -5,7 +5,8 @@ class ClipboardMonitor {
         this.logger := logger
         this.enabled := true
 
-        OnClipboardChange(ObjBindMethod(this, "HandleChange"))
+        this.callback := ObjBindMethod(this, "HandleChange")
+        OnClipboardChange(this.callback)
     }
 
     HandleChange(type) {
@@ -13,24 +14,22 @@ class ClipboardMonitor {
             return
 
         try {
-            if type = 1 {
-                if !this.settings.Get("CaptureText")
-                    return
+            isFile := DllCall("IsClipboardFormatAvailable", "UInt", 15, "Int")
 
-                clip := A_Clipboard
-                if clip != ""
-                    this.history.AddText(clip, "Text")
-            }
-            else if type = 2 {
+            if isFile {
                 if !this.settings.Get("CaptureFiles")
                     return
-
-                clip := A_Clipboard
-                if clip != ""
-                    this.history.AddText(clip, "Files")
+            } else {
+                if type != 1 || !this.settings.Get("CaptureText")
+                    return
             }
-        }
-        catch Error as err {
+
+            clip := A_Clipboard
+            if clip = ""
+                return
+
+            this.history.AddText(clip, isFile ? "Files" : "Text")
+        } catch Error as err {
             this.logger.Error(err.Message)
         }
     }

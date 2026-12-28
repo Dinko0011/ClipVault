@@ -67,8 +67,16 @@ class HistoryManager {
         if !IsObject(entry)
             return false
 
-        entry["pinned"] := !entry["pinned"]
-        this.SaveEntry(entry)
+        oldValue := entry["pinned"]
+        entry["pinned"] := !oldValue
+
+        try {
+            this.SaveEntry(entry)
+        } catch Error as err {
+            entry["pinned"] := oldValue
+            throw err
+        }
+
         return true
     }
 
@@ -78,22 +86,25 @@ class HistoryManager {
                 continue
             if entry["pinned"]
                 return false
-            this.entries.RemoveAt(index)
             this.DeleteEntry(id)
+            this.entries.RemoveAt(index)
             return true
         }
         return false
     }
 
     ClearUnpinned() {
-        kept := []
-        for entry in this.entries {
-            if entry["pinned"]
-                kept.Push(entry)
-            else
+        index := this.entries.Length
+
+        while index >= 1 {
+            entry := this.entries[index]
+
+            if !entry["pinned"] {
                 this.DeleteEntry(entry["id"])
+                this.entries.RemoveAt(index)
+            }
+            index--
         }
-        this.entries := kept
     }
 
     EnforceLimit() {
@@ -120,26 +131,31 @@ class HistoryManager {
         days := this.settings.Get("RetentionDays")
         if days <= 0
             return
-        kept := []
-        for entry in this.entries {
+
+        index := this.entries.Length
+
+        while index >= 1 {
+            entry := this.entries[index]
+
             if entry["pinned"] {
-                kept.Push(entry)
+                index--
                 continue
             }
 
             try {
                 age := DateDiff(A_Now, entry["created"], "Days")
             } catch {
-                kept.Push(entry)
+                index--
                 continue
             }
 
-            if age > days
+            if age > days {
                 this.DeleteEntry(entry["id"])
-            else
-                kept.Push(entry)
+                this.entries.RemoveAt(index)
+            }
+
+            index--
         }
-        this.entries := kept
     }
 
     SortEntries() {

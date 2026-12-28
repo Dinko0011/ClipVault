@@ -35,12 +35,17 @@ class SettingsManager {
         for key, defaultValue in this.values {
             value := IniRead(this.path, "Settings", key, defaultValue)
 
-            if IsInteger(defaultValue)
-                value := Integer(value)
-            else if Type(defaultValue) = "String"
-                value := value
-            else
-                value := value = "1" || StrLower(value) = "true"
+            try {
+                if key = "CaptureText" || key = "CaptureFiles" || key = "PrivateMode" || key = "StartWithWindows"
+                    value := value = "1" || StrLower(value) = "true"
+                else if IsInteger(defaultValue)
+                    value := Integer(value)
+                else
+                    value := value
+            } catch {
+                value := defaultValue
+            }
+
             this.values[key] := value
         }
     }
