@@ -1,10 +1,14 @@
 class HistoryManager {
     __New(root, settings, log) {
         this.root := root
-        this.historyDir := root "\history"
         this.settings := settings
         this.log := log
-        DirCreate(this.historyDir)
+
+        this.storage := StorageManager(root)
+        this.recovery := RecoveryManager(this.storage, log)
+        this.recovery.Recover()
+
+        this.search := SearchEngine()
         this.entries := this.LoadEntries()
 
         this.SortEntries()
@@ -47,20 +51,7 @@ class HistoryManager {
     }
 
     GetEntries(query := "", filter := "All") {
-        matches := []
-        query := StrLower(Trim(query))
-
-        for entry in this.entries {
-            if filter = "Pinned" && !entry["pinned"]
-                continue
-            if filter != "All" && filter != "Pinned" && entry["type"] != filter
-                continue
-            if query != "" && !InStr(StrLower(entry["content"]), query) && !InStr(StrLower(entry["title"]), query)
-                continue
-
-            matches.Push(entry)
-        }
-        return matches
+        return this.search.Search(this.entries, query, filter)
     }
 
     Find(id) {
@@ -87,7 +78,6 @@ class HistoryManager {
                 continue
             if entry["pinned"]
                 return false
-
             this.entries.RemoveAt(index)
             this.DeleteEntry(id)
             return true
@@ -114,7 +104,6 @@ class HistoryManager {
                 count++
         }
 
-        ; Remove the oldest unpinned items first.
         index := this.entries.Length
         while count > limit && index >= 1 {
             entry := this.entries[index]
@@ -131,7 +120,6 @@ class HistoryManager {
         days := this.settings.Get("RetentionDays")
         if days <= 0
             return
-
         kept := []
         for entry in this.entries {
             if entry["pinned"] {
@@ -155,7 +143,6 @@ class HistoryManager {
     }
 
     SortEntries() {
-        ; The files can be loaded in any order.
         index := 2
         while index <= this.entries.Length {
             entry := this.entries[index]
@@ -170,73 +157,18 @@ class HistoryManager {
     }
 
     SaveEntry(entry) {
-        id := entry["id"]
-        metadata := this.MetaPath(id)
-        content := this.ContentPath(id)
-        temporary := content ".tmp"
-
-        if FileExist(temporary)
-            FileDelete(temporary)
-        FileAppend(entry["content"], temporary, "UTF-8")
-        if FileExist(content)
-            FileDelete(content)
-        FileMove(temporary, content, 1)
-
-        IniWrite(entry["type"], metadata, "Entry", "Type")
-        IniWrite(entry["title"], metadata, "Entry", "Title")
-        IniWrite(entry["created"], metadata, "Entry", "Created")
-        IniWrite(entry["pinned"] ? 1 : 0, metadata, "Entry", "Pinned")
-        IniWrite(entry["contentLength"], metadata, "Entry", "ContentLength")
+        this.storage.SaveEntry(entry)
     }
 
     LoadEntries() {
-        entries := []
-        Loop Files, this.historyDir "\*.ini", "F" {
-            metadata := A_LoopFileFullPath
-            id := RegExReplace(A_LoopFileName, "\.ini$")
-            contentPath := this.ContentPath(id)
-
-            if !FileExist(contentPath) {
-                this.log.Call("WARN", "Missing content file for " id)
-                continue
-            }
-
-            try {
-                content := FileRead(contentPath, "UTF-8")
-                entries.Push(Map(
-                    "id", id,
-                    "type", IniRead(metadata, "Entry", "Type", "Text"),
-                    "title", IniRead(metadata, "Entry", "Title", "Clipboard item"),
-                    "created", IniRead(metadata, "Entry", "Created", ""),
-                    "pinned", Integer(IniRead(metadata, "Entry", "Pinned", "0")),
-                    "contentLength", StrLen(content),
-                    "content", content
-                ))
-            } catch Error as err {
-                this.log.Call("WARN", "Could not load " id ": " err.Message)
-            }
-        }
-        return entries
+        return this.storage.LoadEntries()
     }
 
     DeleteEntry(id) {
-        for path in [this.MetaPath(id), this.ContentPath(id)] {
-            if FileExist(path)
-                try FileDelete(path)
-        }
+        this.storage.DeleteEntry(id)
     }
 
-    MetaPath(id) => this.historyDir "\" id ".ini"
-    ContentPath(id) => this.historyDir "\" id ".txt"
-
     SaveBackup() {
-        backupDir := this.root "\backups"
-        target := backupDir "\ClipVault-" FormatTime(, "yyyyMMdd-HHmmss")
-        DirCreate(target)
-
-        Loop Files, this.historyDir "\*.*", "F" {
-            try FileCopy(A_LoopFileFullPath, target "\" A_LoopFileName, 1)
-        }
-        return target
+        return this.storage.CreateBackup()
     }
 }

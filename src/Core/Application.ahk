@@ -3,13 +3,12 @@ class Application {
         this.dataDir := EnvGet("LOCALAPPDATA") "\ClipVault"
         DirCreate(this.dataDir)
 
+        this.logger := Logger(this.dataDir "\logs\ClipVault.log")
         this.settings := SettingsManager(this.dataDir "\settings.ini")
         this.history := HistoryManager(this.dataDir, this.settings, ObjBindMethod(this, "Log"))
-
         this.monitoring := true
         this.hotkey := this.settings.Get("OpenHotkey")
         this.settingsWindow := false
-
         this.window := MainWindow(this)
         this.windowManager := WindowManager(this.window)
         this.hotkeys := Hotkeys(this.windowManager)
@@ -18,10 +17,8 @@ class Application {
 
     Start() {
         this.hotkeys.Register(this.hotkey)
-
         OnClipboardChange(ObjBindMethod(this, "ClipboardChanged"))
         OnExit(ObjBindMethod(this, "OnExit"))
-
         tray := A_TrayMenu
         tray.Delete()
         tray.Add("Open ClipVault", (*) => this.windowManager.Show())
@@ -30,10 +27,8 @@ class Application {
         tray.Add()
         tray.Add("Settings", (*) => this.ShowSettings())
         tray.Add("Exit", (*) => ExitApp())
-
         tray.Default := "Open ClipVault"
         tray.ClickCount := 2
-
         A_IconTip := "ClipVault"
         this.Log("INFO", "Started")
     }
@@ -60,6 +55,7 @@ class Application {
             clip := A_Clipboard
             if !clip
                 return
+
             this.history.AddText(clip, isFile ? "Files" : "Text")
         } catch Error as err {
             this.Log("ERROR", err.Message)
@@ -86,22 +82,31 @@ class Application {
 
         win := Gui("+Owner" this.window.gui.Hwnd, "ClipVault Settings")
         win.SetFont("s9", "Segoe UI")
+
         text := win.AddCheckBox("x16 y16 w300", "Capture text")
         text.Value := this.settings.Get("CaptureText")
+
         files := win.AddCheckBox("x16 y42 w300", "Capture file lists")
         files.Value := this.settings.Get("CaptureFiles")
+
         private := win.AddCheckBox("x16 y68 w300", "Private mode")
         private.Value := this.settings.Get("PrivateMode")
+
         startup := win.AddCheckBox("x16 y94 w300", "Start with Windows")
         startup.Value := this.startupManager.IsEnabled()
+
         win.AddText("x16 y134 w140", "Maximum entries")
         win.AddEdit("x164 y130 w100 vMaxEntries", this.settings.Get("MaxEntries"))
+
         win.AddText("x16 y166 w145", "Retention (days, 0 = off)")
         win.AddEdit("x164 y162 w100 vRetentionDays", this.settings.Get("RetentionDays"))
+
         win.AddText("x16 y198 w140", "Open shortcut")
         win.AddEdit("x164 y194 w150 vOpenHotkey", this.hotkey)
+
         save := win.AddButton("x16 y236 w90", "Save")
         cancel := win.AddButton("x116 y236 w90", "Cancel")
+
         save.OnEvent("Click", (*) => this.SaveSettings(win, text, files, private, startup))
         cancel.OnEvent("Click", (*) => this.CloseSettings())
         win.OnEvent("Close", (*) => this.CloseSettings())
@@ -113,7 +118,6 @@ class Application {
     CloseSettings() {
         if !this.settingsWindow
             return 1
-
         this.settingsWindow.Destroy()
         this.settingsWindow := false
 
@@ -123,20 +127,15 @@ class Application {
     SaveSettings(win, text, files, private, startup) {
         try {
             values := win.Submit(false)
-
             limit := Integer(values.MaxEntries)
             days := Integer(values.RetentionDays)
             key := Trim(values.OpenHotkey)
-
             if limit < 1 || limit > 50000
                 throw Error("Enter a limit between 1 and 50000.")
-
             if days < 0 || days > 3650
                 throw Error("Enter a retention period between 0 and 3650 days.")
-
             if key = ""
                 throw Error("Enter a shortcut to open ClipVault.")
-
             if key != this.hotkey {
                 this.hotkeys.SetHotkey(key)
                 this.hotkey := key
@@ -153,7 +152,6 @@ class Application {
             this.history.CleanupExpired()
             this.history.EnforceLimit()
             this.window.Refresh()
-
             this.CloseSettings()
         } catch Error as err {
             MsgBox(err.Message, "ClipVault Settings", "Icon!")
@@ -161,11 +159,7 @@ class Application {
     }
 
     Log(level, message) {
-        dir := this.dataDir "\logs"
-        DirCreate(dir)
-
-        time := FormatTime(, "yyyy-MM-dd HH:mm:ss")
-        try FileAppend(time " [" level "] " message "`n", dir "\ClipVault.log", "UTF-8")
+        this.logger.Write(level, message)
     }
 
     OnExit(reason, *) {
