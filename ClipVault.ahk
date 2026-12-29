@@ -15,7 +15,6 @@ Persistent
 #Include src\Integration\WindowManager.ahk
 #Include src\Integration\Hotkeys.ahk
 #Include src\Integration\StartupManager.ahk
-
 #Include src\Core\Application.ahk
 
 try {
